@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "AdWangMaiSDK",
-  "version": "0.1.1",
+  "version": "8.2.4",
   "resources": {
     "AdWangMaiSDKSupport": [
       "adwangmai_sdk.bundle",
@@ -9,11 +9,27 @@
     ],
     "XAdFunteeSDKAdSupport": [
       "XrsImage.bundle"
+    ],
+    "XAdQMAdSupport": [],
+    "XAdSigmobAdSupport": [
+      "WindFoundationPrivacy.bundle",
+      "WindSDKPrivacy.bundle"
     ]
   },
   "adapters": {
     "XAdFunteeSDKAd": [
       "OneAdSDK"
+    ],
+    "XAdQMAd": [
+      "QuMengAdSDK"
+    ],
+    "XAdSigmobAd": [
+      "WindFoundation",
+      "WindSDK"
     ]
-  }
+  },
+  "automaticLinking": [
+    "AdWangMaiSDK",
+    "XAdFunteeSDKAd"
+  ]
 }

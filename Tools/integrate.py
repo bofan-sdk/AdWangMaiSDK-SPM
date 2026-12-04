@@ -1,5 +1,6 @@
 """一次安装宿主资源阶段，之后每次构建自动恢复厂商原来的根目录资源契约。"""
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -228,14 +229,21 @@ def _write_file_list(path, entries):
 
 
 def install(project, target, package, adapters):
+    """同一工程中通过菜单和命令同时配置多个 Target 时，串行更新工程与文件清单。"""
+    fd = os.open(project, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return _install(project, target, package, adapters)
+    finally:
+        os.close(fd)
+
+
+def _install(project, target, package, adapters):
     """幂等安装指定 Target 的阶段和共享文件清单，保持其他 Target、已有 flags 与沙箱设置。"""
     project = Path(project)
     path = project / 'project.pbxproj'
     if path.is_symlink(): raise ValueError('工程文件不能是符号链接')
     meta = json.loads((Path(package) / 'SPMIntegration.json').read_text())
-    if meta.get('format') != 1 or set(adapters) - set(meta['adapters']): raise ValueError('包版本或适配器选择不匹配')
-    selected = ['AdWangMaiSDKSupport', *(x + 'Support' for x in adapters)]
-    spec = {k: meta['resources'][k] for k in selected if meta['resources'].get(k)}
     original = text = path.read_text()
     root = parse_project(text)
     objects = root.members['objects']
@@ -245,6 +253,19 @@ def install(project, target, package, adapters):
     phase_id = hashlib.sha256(('XAdSPM:' + tid).encode()).hexdigest()[:24].upper()
     existing = objects.members.get(phase_id)
     if existing and existing.value.get('name') != 'XAdSPM 自动资源': raise ValueError('工程对象 ID 冲突')
+    if not existing:
+        for dependency in node.value.get('dependencies', []):
+            ref = objects.value.get(dependency, {}).get('productRef')
+            if objects.value.get(ref, {}).get('productName') == 'plugin:WangMaiResources':
+                return '当前 App Target 已使用 WangMaiResources 构建插件。'
+    if adapters is None:
+        products = {objects.value.get(key, {}).get('productName') for key in node.value.get('packageProductDependencies', [])}
+        adapters = sorted(set(meta['adapters']).intersection(products))
+        if not adapters and meta['package'] not in products:
+            raise ValueError('当前 Target 尚未直接添加旺脉产品；间接接入请用 --adapters 显式指定。')
+    if meta.get('format') != 1 or set(adapters) - set(meta['adapters']): raise ValueError('包版本或适配器选择不匹配')
+    selected = ['AdWangMaiSDKSupport', *(x + 'Support' for x in adapters)]
+    spec = {k: meta['resources'][k] for k in selected if meta['resources'].get(k)}
     list_directory = 'xcshareddata/XAdSPM/'
     input_list = project / list_directory / (phase_id + '-inputs.xcfilelist')
     output_list = project / list_directory / (phase_id + '-outputs.xcfilelist')
@@ -292,13 +313,28 @@ def install(project, target, package, adapters):
 
 def main():
     parser = argparse.ArgumentParser(description='自动安装 SPM 资源阶段和 -ObjC，无需手动添加 bundle')
-    parser.add_argument('--project', required=True)
-    parser.add_argument('--target', required=True)
+    parser.add_argument('--project', type=Path, help='省略时自动查找当前目录唯一的 .xcodeproj')
+    parser.add_argument('--target', help='省略时自动选择工程中唯一的 App Target')
     parser.add_argument('--package', default=str(Path(__file__).resolve().parent.parent))
-    parser.add_argument('--adapters', nargs='*', default=[])
+    parser.add_argument('--adapters', nargs='*', help='省略时读取 Target 的产品，显式空列表表示仅主 SDK')
     args = parser.parse_args()
-    install(args.project, args.target, args.package, args.adapters)
-    print('已安装自动资源阶段；后续构建无需手动添加资源。')
+    try:
+        projects = [args.project] if args.project else sorted(Path.cwd().glob('*.xcodeproj'))
+        if len(projects) != 1:
+            raise ValueError('请使用 --project 指定一个 .xcodeproj。')
+        project = projects[0]
+        target = args.target
+        if not target:
+            objects = parse_project((project / 'project.pbxproj').read_text()).members['objects'].value
+            candidates = [obj['name'] for obj in objects.values() if obj.get('isa') == 'PBXNativeTarget'
+                          and obj.get('productType') == 'com.apple.product-type.application']
+            if len(candidates) != 1:
+                raise ValueError('请使用 --target 指定一个 App Target：' + '、'.join(candidates))
+            target = candidates[0]
+        message = install(project, target, args.package, args.adapters)
+        print(message or '已配置 ' + target + ' 的自动资源阶段与链接设置。')
+    except (OSError, ValueError) as error:
+        parser.exit(1, str(error) + '\n')
 
 
 if __name__ == '__main__': main()
