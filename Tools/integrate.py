@@ -46,7 +46,7 @@ def _digest(path, include_empty=False, control=None):
     return h.hexdigest()
 
 
-def sync_resources(spec, products, app):
+def sync_resources(spec, products, app, extra=None):
     """暂存后提交并记录意图；非空旧输出按哈希确认所有权，宿主内容只借用。"""
     def empty_directory_tree(path):
         # Xcode 会在脚本执行前为已声明的输出创建父目录；这些空目录尚不是宿主资源。
@@ -60,6 +60,7 @@ def sync_resources(spec, products, app):
         return True
 
     products, app = Path(products).resolve(), Path(app).resolve()
+    extra = extra or {}
     marker = app / '.xad-spm-resources.json'
     stage = app / '.xad-spm-stage'
     if marker.is_symlink() or stage.is_symlink(): raise ValueError('资源事务路径不能是符号链接')
@@ -84,7 +85,7 @@ def sync_resources(spec, products, app):
             raise ValueError('受管资源清单不合法')
     planned, next_managed, next_borrowed = {}, {}, {}
     for target, names in spec.items():
-        wrapper = 'AdWangMaiSDK_' + target + '.bundle'
+        wrapper = target if target.endswith('.bundle') else 'AdWangMaiSDK_' + target + '.bundle'
         wrappers[wrapper] = names
         for name in names:
             if Path(name).name != name or not name.endswith('.bundle'): raise ValueError('资源名称不合法：' + name)
@@ -121,7 +122,10 @@ def sync_resources(spec, products, app):
         if (app / name).is_symlink(): raise ValueError('历史资源不能是符号链接：' + name)
     # 外层目录由 Xcode 创建，不能沿宿主符号链接清理包外目录；所有校验先于事务提交。
     for wrapper, names in wrappers.items():
-        if Path(wrapper).name != wrapper or not wrapper.startswith('AdWangMaiSDK_'): raise ValueError('资源包装名称不合法')
+        valid = wrapper.startswith('AdWangMaiSDK_') or wrapper in {
+            'XAdFunteeSDKAd_FunteeFullSupport.bundle', 'XAdQMAd_QMFullSupport.bundle',
+            'XAdSigmobAd_SigmobFullSupport.bundle'}
+        if Path(wrapper).name != wrapper or not valid: raise ValueError('资源包装名称不合法')
         if (app / wrapper).is_symlink(): raise ValueError('资源包装不能是符号链接')
         for name in names:
             if Path(name).name != name or not name.endswith('.bundle'): raise ValueError('嵌套资源名称不合法')
@@ -132,6 +136,7 @@ def sync_resources(spec, products, app):
     # 所有目录复制完成后才接触最终输出；复制中断只留下可安全丢弃的专用暂存目录。
     for name in next_managed: shutil.copytree(planned[name][0], stage / name)
     def save(record):
+        record.update(extra)
         temp = stage / 'marker.json'
         temp.write_text(json.dumps(record, sort_keys=True) + '\n')
         os.replace(temp, marker)
@@ -241,6 +246,8 @@ def install(project, target, package, adapters):
 def _install(project, target, package, adapters):
     """幂等安装指定 Target 的阶段和共享文件清单，保持其他 Target、已有 flags 与沙箱设置。"""
     project = Path(project)
+    if (project.parent / 'WangMaiIntegration/selection.json').exists():
+        raise ValueError('工程已由新版菜单选配管理，请使用 Tools/wangmai.py configure，旧资源入口不能覆盖渠道选择')
     path = project / 'project.pbxproj'
     if path.is_symlink(): raise ValueError('工程文件不能是符号链接')
     meta = json.loads((Path(package) / 'SPMIntegration.json').read_text())

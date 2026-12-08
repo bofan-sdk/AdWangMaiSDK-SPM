@@ -6,30 +6,11 @@
     "AdWangMaiSDKSupport": [
       "adwangmai_sdk.bundle",
       "AdWangMaiSDKPrivacy.bundle"
-    ],
-    "XAdFunteeSDKAdSupport": [
-      "XrsImage.bundle"
-    ],
-    "XAdQMAdSupport": [],
-    "XAdSigmobAdSupport": [
-      "WindFoundationPrivacy.bundle",
-      "WindSDKPrivacy.bundle"
     ]
   },
-  "adapters": {
-    "XAdFunteeSDKAd": [
-      "OneAdSDK"
-    ],
-    "XAdQMAd": [
-      "QuMengAdSDK"
-    ],
-    "XAdSigmobAd": [
-      "WindFoundation",
-      "WindSDK"
-    ]
-  },
+  "adapters": {},
   "automaticLinking": [
-    "AdWangMaiSDK",
-    "XAdFunteeSDKAd"
-  ]
+    "AdWangMaiSDK"
+  ],
+  "packageVersion": "8.2.4"
 }

@@ -1,23 +1,86 @@
-# AdWangMaiSDK Swift Package
+# AdWangMaiSDK-SPM
 
-在 Xcode 的 Add Package Dependencies 中添加本仓库，再把需要的产品添加到 App Target。仅使用主 SDK 时选择 `AdWangMaiSDK`。接入 Funtee 时选择 `XAdFunteeSDKAd`，它会自动引入主 SDK 和 OneAdSDK。实际可选产品以当前版本为准。
+主 SDK 固定 Git 入口，二进制直接放在仓库。SDK 业务版本和主包版本均保持 **8.2.4**。
 
-## 每个 App Target 任选一种接入方式
+## Xcode 菜单接入
 
-| 方式 | 首次配置 | 后续维护 |
-| --- | --- | --- |
-| Xcode 菜单（推荐） | 在项目导航栏右键蓝色宿主工程，选择 `ConfigureWangMai`，选中 App Target，点击 Run，并按提示允许写入工程 | 提交工程和生成的 xcfilelist。升级 SDK 或增减适配器后重新运行 |
-| Python | 在宿主工程目录运行下面的命令 | 与菜单共用安装器，可在 CI 中运行。升级 SDK 或增减适配器后重新运行 |
-| Xcode 构建插件 | 在 App Target → Build Phases → Run Build Tool Plug-ins 点 +，添加 `WangMaiResources`。首次按 Xcode 提示信任插件 | 插件按当前 Target 直接依赖的产品生成根目录资源，随构建更新 |
+1. 添加本仓库，选择精确版本 `8.2.4`，将 `AdWangMaiSDK` 产品关联到 App Target。
+2. 在宿主工程上运行 `ConfigureWangMai`，允许写入工程。多个 App Target 时先选择一个。
+3. 勾选 Funtee、趣盟或 Sigmob，选择“由旺脉提供 SDK”或“复用宿主 SDK”。全不选只配置主包。
+4. 复用时选择已接入 SDK 与资源的完整目录。配置器会核对宿主供应、公共头、架构、必需符号和资源；未知组合会拒绝应用。
+5. 确认后，工具添加本地聚合包与对应产品引用，Xcode 负责拉取所选 Git 仓库。必要时运行 Resolve Package Versions。
+
+取消渠道或切换供应方式时，按提示执行 Product > Clean Build Folder 或使用新构建输出，避免旧资源所有权记录影响宿主。配置成功与下载／构建成功分别判断。
+
+菜单要求 Xcode 14／SwiftPM 5.7 及以上。当前已在 Xcode 26.5 编译选择器与真实 XcodeProjectPlugin 分支，并完成本地映射 iOS 构建；最低工具链和真实菜单点击仍需发布验收。
+
+## 三个适配器仓库
+
+| 渠道 | 仓库 | 完整产品 | 仅适配器产品 |
+| --- | --- | --- | --- |
+| Funtee | https://github.com/bofan-sdk/XAdFunteeSDKAd-SPM.git | XAdFunteeSDKAd | XAdFunteeSDKAdAdapterOnly |
+| 趣盟 | https://github.com/bofan-sdk/XAdQMAd-SPM.git | XAdQMAd | XAdQMAdAdapterOnly |
+| Sigmob | https://github.com/bofan-sdk/XAdSigmobAd-SPM.git | XAdSigmobAd | XAdSigmobAdAdapterOnly |
+
+完整供应依赖精确版本 `8.2.4`。仅适配器使用同仓库的 `8.2.4-host.1` 发行快照，业务 SDK 仍为 `8.2.4`；该快照不声明厂商 Target。仅换产品而保留厂商 Target 可能在 SwiftPM 解析阶段就重名，因此两种模式使用不同清单版本。
+
+同一工程各 Target 可选择不同渠道；同一厂商的不同供应方式不可混用。首版不支持部分组混搭，例如只复用 WindFoundation 而另外补一份 WindSDK。
+
+## CLI 与 CI
 
 ```bash
-python3 "/实际的包检出路径/Tools/integrate.py"
+# 完整供应；参数是渠道，不是制品地址
+python3 Tools/wangmai.py configure --project MyApp.xcodeproj --target MyApp \
+  --channels funtee:managed sigmob:managed
+
+# 宿主 SDK 复用，不替宿主链接或复制厂商资源
+python3 Tools/wangmai.py configure --project MyApp.xcodeproj --target MyApp \
+  --channels funtee:host --host-sdk funtee=/path/to/vendor
+
+# 仅主包
+python3 Tools/wangmai.py configure --project MyApp.xcodeproj --target MyApp --channels
+
+# Xcode／CI 解析之后，核对真实 Git revision、文件与供应证据
+python3 Tools/wangmai.py verify --project MyApp.xcodeproj \
+  --checkouts /path/to/SourcePackages/checkouts
 ```
 
-包检出路径可以在 Xcode 的 Package Dependencies 下右键本包，通过 Show in Finder 查看。多工程或多 App Target 时可指定 `--project MyApp.xcodeproj --target MyApp`。通过其他产品间接引入 SDK 时使用 Python 的 `--adapters XAdFunteeSDKAd` 显式指定所需适配器。菜单和命令会自动配置 `-ObjC`。资源插件的自动链接支持范围见包内 `SPMIntegration.json` 的 `automaticLinking`，其余产品沿用宿主的 `-ObjC` 设置。
+常规 CocoaPods workspace 可加 `--workspace MyApp.xcworkspace`。原生锁应使用实际生效的那一份。CI 顺序为准备宿主原有依赖、解析 SwiftPM、verify、构建；提交工程、WangMaiIntegration 的活动代次、选择、两类锁与恢复工具，不提交临时事务、缓存和锁目录。恢复原件保留在本机事务目录，不自动清理。
 
-主 SDK 的隐私清单位于 SwiftPM 资源包顶层。带独立 Bundle ID 且需要出现在 App 根目录的其他厂商资源请使用菜单或 Python，以保留唯一的 Bundle ID。
+支持经过签名核验的完整 XCFramework 组件组，要求当前 Target 的唯一链接与资源供应证据。显式厂商 SPM 产品还需安全解析实际清单；不能启动 SwiftPM 沙箱时停止核验。首版暂不自动复用 Pods 供应的 SDK；须补充各平台实际链接切片与资源解析后再开放，当前会拒绝应用。
 
-Xcode 14 及以上支持菜单和构建插件。使用较早的 SwiftPM 5.3 及以上工具链时可选 Python。既有工程升级后可以继续使用原来的命令和资源阶段。两种配置同时存在时，已有脚本负责复制资源。要切换为单独的构建插件，请在移除该 Target 的“XAdSPM 自动资源”阶段后执行一次 Clean Build Folder。
+首版会拒绝无法审计的普通第三方包装包／传递依赖、BUILT_PRODUCTS_DIR 包装库、自定义 xcconfig、条件化或加工后的 Pods 搜索路径等输入；这些工程需要补充供应闭包支持后再接入，不能仅靠勾选跳过检查。单 Framework／.a 平台不足、未知版本与部分组件混搭也会拒绝；工具不运行 pod install。
 
-Funtee 通过 App 根目录的 `XrsImage.bundle` 读取图片。只勾选产品还需完成表中的任一项配置。插件方式为了兼容既有脚本的资源包装，App 中会同时保留嵌套副本。
+## 无法加载插件时的恢复与升级
+
+首次应用前会在宿主复制独立入口 `WangMaiIntegration/Tools/wangmai.py`，它不依赖 Xcode 包图。每次配置保留实际被替换的工程 inode、候选和日志；不能自动删除事务或旧 generation。
+
+```bash
+python3 WangMaiIntegration/Tools/wangmai.py status --project MyApp.xcodeproj
+python3 WangMaiIntegration/Tools/wangmai.py recover --project MyApp.xcodeproj \
+  --operation <错误中显示的事务ID> --action rollback
+
+# 升级前解除全部托管渠道，保留选择快照；更新主包后用新版工具恢复
+python3 WangMaiIntegration/Tools/wangmai.py detach --project MyApp.xcodeproj
+python3 Tools/wangmai.py restore --project MyApp.xcodeproj
+
+# 旧全量工程须在切换包图前，先取得本版工具并在图外迁移旧产品
+python3 Tools/wangmai.py migrate --project MyApp.xcodeproj
+```
+
+旧 Python 资源入口 `Tools/integrate.py` 和 `WangMaiResources` 仍供未使用新选配的纯主包工程使用。旧入口不能覆盖新选配配置。新版统一资源阶段存在时构建插件让路，不产生两份资源。
+
+## 发布准备
+
+现有 `8.2.4` tag 仍是旧全量快照。本次只实现本地代码和产物准备，未移动 tag 或上传；在发布者处理版本指向前，不能宣称公开 Git 下载已通过。verify 会拒绝旧全量清单或被改过的检出冒充新制品。
+
+```bash
+# 从四个已准备的本地仓库刷新目录与 host 模板
+python3 Tools/export_host_packages.py --refresh-catalog
+# 输出纯适配器发行快照，不覆盖已有目录，不创建或移动 tag
+python3 Tools/export_host_packages.py --output /path/to/new-host-output
+```
+
+SDK 打包器新增 `--layout four-repositories` 模式，完整工具源模板位于其 `packager/spm_payload`。旧默认／网页任务仍为旧模式，发布者需明确选择新模式；未改正在运行的服务或发布任务。SDK 源仓库原有 `/tools` 忽略规则会排除打包器，普通 SDK Git 提交不会携带此次工具改动；需通过打包工具归档／部署一并交付，新模板可由本仓库的 `Tools/sync_packager_payload.py` 再同步。
+
+详细实现、验收与剩余项见 docs/configure-wangmai-implementation-2026-12-07.md，设计基线见 docs/spm-menu-on-demand-remediation-2026-12-07.md。

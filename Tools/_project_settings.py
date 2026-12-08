@@ -16,6 +16,7 @@ class Node:
     end:int
     value:object
     members:dict=field(default_factory=dict)
+    key_spans:dict=field(default_factory=dict)
 
 
 def parse_project(text):
@@ -30,12 +31,13 @@ def parse_project(text):
     def value():
         token=take();raw=token.group()
         if raw=='{':
-            members={}
+            members={};key_spans={}
             while pos<len(tokens) and tokens[pos].group()!='}':
-                key=take().group();key=json.loads(key) if key.startswith('"') else key
+                key_token=take();key=key_token.group();key=json.loads(key) if key.startswith('"') else key
                 if key in members:raise ValueError('工程配置包含重复字段：'+key)
-                take('=');members[key]=value();take(';')
-            end=take('}').end();return Node(token.start(),end,{k:v.value for k,v in members.items()},members)
+                take('=');members[key]=value();semicolon=take(';')
+                key_spans[key]=(key_token.start(),semicolon.end())
+            end=take('}').end();return Node(token.start(),end,{k:v.value for k,v in members.items()},members,key_spans)
         if raw=='(':
             values=[]
             while pos<len(tokens) and tokens[pos].group()!=')':

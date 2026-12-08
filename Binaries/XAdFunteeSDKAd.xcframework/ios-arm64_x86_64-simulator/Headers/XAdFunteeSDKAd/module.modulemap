@@ -1,4 +1,0 @@
-module XAdFunteeSDKAd {
-  umbrella header "XAdFunteeSDKAd.h"
-  export *
-}
