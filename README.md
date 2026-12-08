@@ -1,6 +1,5 @@
 # AdWangMaiSDK-SPM
-
-主 SDK 固定 Git 入口，二进制直接放在仓库。SDK 业务版本和主包版本均保持 **8.2.4**。
+版本号请以实际使用版本号为准
 
 ## Xcode 菜单接入
 
@@ -10,7 +9,15 @@
 4. 复用时选择已接入 SDK 与资源的完整目录。配置器会核对宿主供应、公共头、架构、必需符号和资源；未知组合会拒绝应用。
 5. 确认后，工具添加本地聚合包与对应产品引用，Xcode 负责拉取所选 Git 仓库。必要时运行 Resolve Package Versions。
 
-Xcode 命令插件的沙箱限制窗口服务，因此菜单不直接弹出选择窗口，也不等待用户选择。独立配置器由用户双击启动，应用后显示结果；取消不会在提交前修改工程。`WangMaiIntegration/Configurators/` 为本机生成的应用，加入宿主的 Git 忽略规则即可。配置器需保留在生成位置；移动或复制工程、更新主包工具后，重新运行菜单生成配置器。
+**配置器位置**：在宿主 `.xcodeproj` 所在目录下，路径为：
+
+```text
+WangMaiIntegration/Configurators/<代次>/配置旺脉SDK.app
+```
+
+`<代次>` 是自动生成的目录名，例如 `83dbd228500a12a3fceb`，请以本次菜单输出的实际路径为准。在 Xcode 中右键宿主工程，选择 **Show in Finder（在 Finder 中显示）**，进入 `.xcodeproj` 所在文件夹，再依次打开上述目录并双击配置器。该目录不会自动出现在 Xcode 左侧导航栏。
+
+独立配置器由用户双击启动，应用后显示结果；取消不会在提交前修改工程。`WangMaiIntegration/Configurators/` 为本机生成的应用，加入宿主的 Git 忽略规则即可。配置器需保留在生成位置；移动或复制工程、更新主包工具后，重新运行菜单生成配置器。
 
 首次访问“文稿/Documents”等受保护目录时，macOS 可能请求文件夹访问权限，点击“允许”后继续。首个选择窗口最多等待 15 秒启动；窗口出现后可不限时选择。若系统拒绝终止仍在运行的签名进程，取消最多等待本次签名剩余的 20 秒期限；未发布的暂存目录会保留并在错误中显示路径。
 
@@ -84,7 +91,3 @@ python3 Tools/export_host_packages.py --refresh-catalog
 # 输出纯适配器发行快照，不覆盖已有目录，不创建或移动 tag
 python3 Tools/export_host_packages.py --output /path/to/new-host-output
 ```
-
-SDK 打包器新增 `--layout four-repositories` 模式，完整工具源模板位于其 `packager/spm_payload`。旧默认／网页任务仍为旧模式，发布者需明确选择新模式；未改正在运行的服务或发布任务。SDK 源仓库原有 `/tools` 忽略规则会排除打包器，普通 SDK Git 提交不会携带此次工具改动；需通过打包工具归档／部署一并交付，新模板可由本仓库的 `Tools/sync_packager_payload.py` 再同步。
-
-详细实现、验收与剩余项见 docs/configure-wangmai-implementation-2026-12-07.md，设计基线见 docs/spm-menu-on-demand-remediation-2026-12-07.md。
