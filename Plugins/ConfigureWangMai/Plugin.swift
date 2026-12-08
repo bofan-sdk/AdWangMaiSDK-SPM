@@ -9,7 +9,7 @@ private final class ConfigurationProcess {
         process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
         var values = ["-B", package.appendingPathComponent("Tools/wangmai.py").path,
                       "configure", "--package", package.path, "--project", project.path,
-                      "--gui", "--ui-tool", ui,
+                      "--prepare-app", "--ui-tool", ui,
                       "--cancel-on-stdin-close",
                       "--parent-pid", String(ProcessInfo.processInfo.processIdentifier)]
         if let target = target { values += ["--target", target] }
@@ -62,14 +62,14 @@ extension ConfigureWangMai: XcodeCommandPlugin {
         let tool = try context.tool(named: "WangMaiConfigurator")
         let command = ConfigurationProcess(package: package, project: projectURL, target: target,
                                            ui: tool.path.string)
-        Diagnostics.remark("正在读取工程并打开旺脉渠道配置窗口。")
+        Diagnostics.remark("正在为当前工程准备独立配置器。")
         let result = try command.run()
         if result == 130 {
-            Diagnostics.remark("配置已取消。")
+            Diagnostics.remark("已取消准备配置器。")
         } else if result != 0 {
             Diagnostics.error("配置未完成，请查看具体校验或恢复信息。")
         } else {
-            Diagnostics.remark("配置已应用。插件退出后请等待 Xcode 解析；需要时执行 Resolve Package Versions。")
+            Diagnostics.remark("配置器已准备。请按输出路径双击“配置旺脉SDK.app”，勾选渠道并应用；随后由 Xcode 解析所选依赖。")
         }
     }
 }

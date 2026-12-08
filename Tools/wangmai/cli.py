@@ -7,12 +7,19 @@ import signal
 import select
 import subprocess
 import sys
+import tempfile
+import time
+import uuid
 
 from .common import json_text, read_json
 from .engine import Engine
+from .launcher import prepare_application
 from .project import Project
-from .transaction import Operation, audit, recover
+from .transaction import Operation, audit, recover, project_lock
 from .verify import verify
+
+
+GUI_STARTUP_TIMEOUT = 15.0
 
 
 class CancellationInput:
@@ -38,7 +45,7 @@ def options(engine, target=None):
     for key in project.targets:
         choices = state['targets'].get(key, {}).get('channels', {})
         selections[key] = choices
-    return {'schema': 1, 'sdkVersion': '8.2.4', 'project': project.path.name,
+    return {'schema': 1, 'sdkVersion': '8.2.4', 'project': project.path.name, 'projectPath': str(project.path),
             'projectHash': hashlib.sha256(project.text.encode()).hexdigest(), 'target': selected,
             'targets': [{'id': key, 'name': item['name']} for key, item in project.targets.items()],
             'channels': [{'id': c['id'], 'name': c['name'], 'vendorNames': list(c['vendorContracts'])} for c in engine.catalog['channels']],
@@ -65,28 +72,46 @@ def stop_gui(process):
 
 def run_gui(tool, payload, operation):
     operation.check()
-    process = subprocess.Popen([str(tool)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    first = True
-    try:
-        while True:
-            operation.check()
+    with tempfile.TemporaryDirectory(prefix='wangmai-window-') as directory:
+        ready_file = Path(directory).resolve() / 'window.ready'
+        token = uuid.uuid4().hex
+        arguments = [str(tool), '--selection-ui', '--ready-file', str(ready_file), '--ready-token', token]
+        deadline = time.monotonic() + GUI_STARTUP_TIMEOUT
+        process = subprocess.Popen(arguments, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        def has_ready_token():
             try:
-                output, error = process.communicate(json_text(payload) if first else None, timeout=0.2)
-                break
-            except subprocess.TimeoutExpired:
-                first = False
-        if process.returncode == 130:
-            raise InterruptedError('菜单已取消，未应用配置')
-        if process.returncode:
-            raise ValueError('选择窗口失败：' + error[-2000:])
-        if len(output) > 1024 * 1024:
-            raise ValueError('选择窗口返回数据过大')
-        value = json.loads(output)
-        if value.get('target') not in {x['id'] for x in payload['targets']} or not isinstance(value.get('choices'), dict):
-            raise ValueError('选择窗口返回格式不合法')
-        return value
-    finally:
-        stop_gui(process)
+                return ready_file.read_bytes() == token.encode()
+            except FileNotFoundError:
+                return False
+
+        first, ready = True, False
+        try:
+            while True:
+                operation.check()
+                timeout = 0.2 if ready else min(0.2, max(0, deadline - time.monotonic()))
+                try:
+                    output, error = process.communicate(json_text(payload) if first else None, timeout=timeout)
+                    break
+                except subprocess.TimeoutExpired:
+                    first = False
+                    ready = ready or has_ready_token()
+                    if not ready and time.monotonic() >= deadline:
+                        raise ValueError('选择窗口未启动，已超过启动等待时间，未应用配置')
+            operation.check()
+            if process.returncode == 130:
+                raise InterruptedError('菜单已取消，未应用配置')
+            if process.returncode:
+                raise ValueError('选择窗口失败：' + error[-2000:])
+            if not ready and not has_ready_token():
+                raise ValueError('选择窗口未启动，未应用配置')
+            if len(output) > 1024 * 1024:
+                raise ValueError('选择窗口返回数据过大')
+            value = json.loads(output)
+            if value.get('target') not in {x['id'] for x in payload['targets']} or not isinstance(value.get('choices'), dict):
+                raise ValueError('选择窗口返回格式不合法')
+            return value
+        finally:
+            stop_gui(process)
 
 
 def default_package():
@@ -108,6 +133,7 @@ def parser():
             sub.add_argument('--channels', nargs='*', help='如 funtee:managed sigmob:host；空列表表示主包')
             sub.add_argument('--host-sdk', action='append', default=[], help='如 sigmob=/path/to/vendor')
             sub.add_argument('--gui', action='store_true')
+            sub.add_argument('--prepare-app', action='store_true')
             sub.add_argument('--ui-tool', type=Path)
             sub.add_argument('--parent-pid', type=int)
             sub.add_argument('--cancel-on-stdin-close', action='store_true')
@@ -154,7 +180,17 @@ def main(argv=None):
             result = migrate_legacy(args.package, args.project, args.workspace, operation)
         else:
             engine = Engine(args.package, args.project, args.workspace)
-            if args.gui:
+            if args.prepare_app:
+                if args.gui or args.channels is not None or not args.ui_tool:
+                    raise ValueError('准备配置器需要 --ui-tool，不能同时指定 --gui 或 --channels')
+                payload = options(engine, args.target)
+                with project_lock(engine.root):
+                    audit(engine.root)
+                    operation.check()
+                    engine._ensure_owner()
+                    result = prepare_application(engine.package, engine.project_path, args.ui_tool,
+                                                 payload['target'], operation, args.workspace)
+            elif args.gui:
                 if not args.ui_tool:
                     raise ValueError('缺少图形选择器，请从 Xcode 运行菜单，或使用 --channels')
                 audit(engine.root)
@@ -182,6 +218,9 @@ def main(argv=None):
                 result = engine.apply(args.target, choices, operation)
         if args.json:
             print(json_text(result), end='')
+        elif result.get('status') == 'launcherReady':
+            print('配置器已准备，请双击：' + result['application'])
+            print('此命令已结束；在配置器内勾选渠道并应用后，Xcode 才会解析所选依赖。')
         elif result.get('status') == 'NoChange':
             print('配置未变化。')
         elif result.get('status') == 'applied':

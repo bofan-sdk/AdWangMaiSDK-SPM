@@ -91,11 +91,18 @@ func validateLayout() throws {
     print("{\"status\":\"passed\",\"rows\":3,\"width\":700,\"height\":200}")
 }
 
+@MainActor private var applicationPrepared = false
+
 @MainActor
-func prepareApplication() {
+func prepareApplication() throws {
+    if applicationPrepared { return }
     NSApp.delegate = ConfigurationLifecycle.shared
-    NSApp.setActivationPolicy(.regular)
+    if NSApp.activationPolicy() != .regular { _ = NSApp.setActivationPolicy(.regular) }
+    guard NSApp.activationPolicy() == .regular else {
+        throw NSError(domain: "WangMai", code: 6, userInfo: [NSLocalizedDescriptionKey: "当前进程没有创建窗口的权限。请从 Finder 双击菜单生成的“配置旺脉SDK.app”，不要在 Xcode 插件沙箱中直接运行选择窗口。"])
+    }
     NSApp.finishLaunching()
+    applicationPrepared = true
 }
 
 @MainActor
@@ -107,6 +114,8 @@ func present(_ alert: NSAlert) -> NSApplication.ModalResponse {
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
     window.orderFrontRegardless()
+    let readiness = WindowReadiness(window: window)
+    defer { readiness?.stop() }
     return alert.runModal()
 }
 
@@ -126,7 +135,7 @@ func run() throws -> Int32 {
     }
     guard ConfigurationLifecycle.shared.start() else { return 130 }
     defer { ConfigurationLifecycle.shared.stop() }
-    prepareApplication()
+    try prepareApplication()
     var target = input["target"] as? String
     if target == nil && targets.count > 1 {
         let choose = NSAlert()
@@ -148,7 +157,8 @@ func run() throws -> Int32 {
     let (view, rows) = form(channels: channels, selection: selections[targetID] as? [String: Any] ?? [:])
     let alert = NSAlert()
     alert.messageText = "配置旺脉 SDK"
-    alert.informativeText = "目标：\(selected["name"] as? String ?? targetID)　SDK：8.2.4\n勾选需要的渠道。宿主已有 SDK 时选择复用，并指定完整 SDK 与资源目录。"
+    let project = input["projectPath"] as? String ?? input["project"] as? String ?? ""
+    alert.informativeText = "工程：\(project)\n目标：\(selected["name"] as? String ?? targetID)　SDK：8.2.4\n勾选需要的渠道。宿主已有 SDK 时选择复用，并指定完整 SDK 与资源目录。"
     alert.accessoryView = view
     alert.addButton(withTitle: "检查并应用")
     alert.addButton(withTitle: "取消")
@@ -197,9 +207,14 @@ func run() throws -> Int32 {
 struct Configurator {
     @MainActor
     static func main() {
+        let projectApplication = isProjectApplication()
         do {
-            exit(try run())
+            exit(try projectApplication ? runProjectApplication() : run())
         } catch {
+            if projectApplication {
+                ConfigurationLifecycle.shared.finish(with: 1)
+                try? showProjectResult(error.localizedDescription, succeeded: false)
+            }
             FileHandle.standardError.write(Data(("选择器失败：" + error.localizedDescription + "\n").utf8))
             exit(1)
         }
