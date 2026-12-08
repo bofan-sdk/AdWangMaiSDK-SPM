@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import select
 import subprocess
 import sys
 
@@ -12,6 +13,21 @@ from .engine import Engine
 from .project import Project
 from .transaction import Operation, audit, recover
 from .verify import verify
+
+
+class CancellationInput:
+    """每次CLI调用独立持有取消管道；不依赖向其他进程发送信号。"""
+    def __init__(self, descriptor=0):
+        self.descriptor = os.dup(descriptor)
+
+    def cancelled(self):
+        # 不消费输入；EOF持续就绪。每次检查同步查询，提交边界不依赖线程调度。
+        return self.descriptor is not None and bool(select.select([self.descriptor], [], [], 0)[0])
+
+    def close(self):
+        if self.descriptor is not None:
+            os.close(self.descriptor)
+            self.descriptor = None
 
 
 def options(engine, target=None):
@@ -29,22 +45,31 @@ def options(engine, target=None):
             'selections': selections, 'unpublished': engine.catalog.get('status') != 'published'}
 
 
+def stop_gui(process):
+    if process.poll() is not None:
+        return
+    try:
+        process.terminate()
+    except (PermissionError, ProcessLookupError):
+        # Xcode沙箱可能拒绝信号；CLI退出后由配置器的owner监控自行关闭。
+        return
+    try:
+        process.communicate(timeout=2)
+    except subprocess.TimeoutExpired:
+        try:
+            process.kill()
+        except (PermissionError, ProcessLookupError):
+            return
+        process.communicate()
+
+
 def run_gui(tool, payload, operation):
     operation.check()
     process = subprocess.Popen([str(tool)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     first = True
     try:
         while True:
-            if operation.parent_pid is not None and os.getppid() != operation.parent_pid:
-                operation.cancelled = True
-            if operation.cancelled:
-                process.terminate()
-                try:
-                    process.communicate(timeout=2)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.communicate()
-                raise InterruptedError('菜单已取消，未应用配置')
+            operation.check()
             try:
                 output, error = process.communicate(json_text(payload) if first else None, timeout=0.2)
                 break
@@ -61,13 +86,7 @@ def run_gui(tool, payload, operation):
             raise ValueError('选择窗口返回格式不合法')
         return value
     finally:
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+        stop_gui(process)
 
 
 def default_package():
@@ -91,6 +110,7 @@ def parser():
             sub.add_argument('--gui', action='store_true')
             sub.add_argument('--ui-tool', type=Path)
             sub.add_argument('--parent-pid', type=int)
+            sub.add_argument('--cancel-on-stdin-close', action='store_true')
         if command == 'verify':
             sub.add_argument('--checkouts', type=Path)
         if command == 'recover':
@@ -106,7 +126,12 @@ def main(argv=None):
     previous_signals = {}
     for event in [signal.SIGTERM, signal.SIGINT]:
         previous_signals[event] = signal.signal(event, lambda number, frame: setattr(operation, 'cancelled', True))
+    cancellation_input = None
     try:
+        if getattr(args, 'cancel_on_stdin_close', False):
+            cancellation_input = CancellationInput()
+            operation.cancellation_check = cancellation_input.cancelled
+        operation.check()
         root = args.project.resolve().parent / 'WangMaiIntegration'
         if args.command == 'recover':
             result = recover(root, args.operation, args.action)
@@ -174,5 +199,8 @@ def main(argv=None):
         print('配置失败：' + str(error), file=sys.stderr)
         return 1
     finally:
+        operation.cancellation_check = None
+        if cancellation_input:
+            cancellation_input.close()
         for event, handler in previous_signals.items():
             signal.signal(event, handler)

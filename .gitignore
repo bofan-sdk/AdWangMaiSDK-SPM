@@ -4,6 +4,9 @@
 # CocoIndex Code (ccc)
 /.cocoindex_code/
 
+# 本地文档
+/docs/
+
 # 本地测试与 Python 缓存
 /[Tt]est/
 /[Tt]ests/

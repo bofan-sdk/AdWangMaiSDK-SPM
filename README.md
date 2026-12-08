@@ -5,10 +5,12 @@
 ## Xcode 菜单接入
 
 1. 添加本仓库，选择精确版本 `8.2.4`，将 `AdWangMaiSDK` 产品关联到 App Target。
-2. 在宿主工程上运行 `ConfigureWangMai`，允许写入工程。多个 App Target 时先选择一个。
+2. 在宿主工程上运行 `ConfigureWangMai`，允许写入工程，然后点 Run。弹出的“配置旺脉 SDK”窗口提供渠道选项；多个 App Target 时先在窗口中选择一个。
 3. 勾选 Funtee、趣盟或 Sigmob，选择“由旺脉提供 SDK”或“复用宿主 SDK”。全不选只配置主包。
 4. 复用时选择已接入 SDK 与资源的完整目录。配置器会核对宿主供应、公共头、架构、必需符号和资源；未知组合会拒绝应用。
 5. 确认后，工具添加本地聚合包与对应产品引用，Xcode 负责拉取所选 Git 仓库。必要时运行 Resolve Package Versions。
+
+等待窗口选择期间，Xcode 会显示 `Running command “ConfigureWangMai”…`；应用或取消后命令应结束。主动停止 Xcode 命令时，窗口会随之关闭，提交前取消不会修改工程。
 
 取消渠道或切换供应方式时，按提示执行 Product > Clean Build Folder 或使用新构建输出，避免旧资源所有权记录影响宿主。配置成功与下载／构建成功分别判断。
 

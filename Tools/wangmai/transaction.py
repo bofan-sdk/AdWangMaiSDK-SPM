@@ -15,8 +15,11 @@ class Operation:
         self.cancelled = False
         self.committing = False
         self.parent_pid = None
+        self.cancellation_check = None
 
     def check(self):
+        if self.cancellation_check is not None and self.cancellation_check():
+            self.cancelled = True
         if self.parent_pid is not None and os.getppid() != self.parent_pid:
             self.cancelled = True
         if self.cancelled and not self.committing:

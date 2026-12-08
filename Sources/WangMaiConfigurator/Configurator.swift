@@ -92,6 +92,25 @@ func validateLayout() throws {
 }
 
 @MainActor
+func prepareApplication() {
+    NSApp.delegate = ConfigurationLifecycle.shared
+    NSApp.setActivationPolicy(.regular)
+    NSApp.finishLaunching()
+}
+
+@MainActor
+func present(_ alert: NSAlert) -> NSApplication.ModalResponse {
+    let window = alert.window
+    window.collectionBehavior.insert(.moveToActiveSpace)
+    window.level = .modalPanel
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    window.orderFrontRegardless()
+    return alert.runModal()
+}
+
+@MainActor
 func run() throws -> Int32 {
     _ = NSApplication.shared
     if CommandLine.arguments.contains("--validate-layout") {
@@ -105,8 +124,9 @@ func run() throws -> Int32 {
           let channels = input["channels"] as? [[String: Any]], channels.count == 3 else {
         throw NSError(domain: "WangMai", code: 4, userInfo: [NSLocalizedDescriptionKey: "选择器输入格式不兼容"])
     }
-    NSApp.setActivationPolicy(.accessory)
-    NSApp.activate(ignoringOtherApps: true)
+    guard ConfigurationLifecycle.shared.start() else { return 130 }
+    defer { ConfigurationLifecycle.shared.stop() }
+    prepareApplication()
     var target = input["target"] as? String
     if target == nil && targets.count > 1 {
         let choose = NSAlert()
@@ -117,7 +137,7 @@ func run() throws -> Int32 {
         choose.accessoryView = popup
         choose.addButton(withTitle: "继续")
         choose.addButton(withTitle: "取消")
-        guard choose.runModal() == .alertFirstButtonReturn else { return 130 }
+        guard present(choose) == .alertFirstButtonReturn else { return 130 }
         target = targets[popup.indexOfSelectedItem]["id"] as? String
     }
     target = target ?? targets[0]["id"] as? String
@@ -134,7 +154,7 @@ func run() throws -> Int32 {
     alert.addButton(withTitle: "取消")
     alert.buttons.last?.keyEquivalent = "\u{1b}"
     while true {
-        guard alert.runModal() == .alertFirstButtonReturn else { return 130 }
+        guard present(alert) == .alertFirstButtonReturn else { return 130 }
         var choices: [String: Any] = [:]
         var summary: [String] = []
         var missing: String?
@@ -153,7 +173,7 @@ func run() throws -> Int32 {
             let warning = NSAlert()
             warning.messageText = "请填写 \(missing) 的宿主 SDK 目录"
             warning.informativeText = "复用模式不会再引入厂商库；应用前需要核对宿主已接入的组件和资源。"
-            warning.runModal()
+            _ = present(warning)
             continue
         }
         let confirm = NSAlert()
@@ -164,7 +184,7 @@ func run() throws -> Int32 {
         }
         confirm.addButton(withTitle: "应用配置")
         confirm.addButton(withTitle: "返回修改")
-        guard confirm.runModal() == .alertFirstButtonReturn else { continue }
+        guard present(confirm) == .alertFirstButtonReturn else { continue }
         let output: [String: Any] = ["target": targetID, "choices": choices]
         var result = try JSONSerialization.data(withJSONObject: output, options: [.sortedKeys])
         result.append(0x0a)
