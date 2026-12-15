@@ -62,7 +62,6 @@ WM_LINK(wmLink51, "_OBJC_CLASS_$_XAdSessionManager");
 WM_LINK(wmLink52, "_OBJC_CLASS_$_XAdSplashAd");
 WM_LINK(wmLink53, "_OBJC_CLASS_$_XAdSplashAdViewController");
 WM_LINK(wmLink54, "_OBJC_CLASS_$_XAdThreadPoolManager");
-WM_LINK(wmLink55, "_OBJC_CLASS_$_XAdTrackingTapGestureRecognizer");
 WM_LINK(wmLink56, "_OBJC_CLASS_$_XAdVideoPlayView");
 WM_LINK(wmLink57, "_OBJC_CLASS_$_XAdWMBaseNativeAd");
 WM_LINK(wmLink58, "_OBJC_CLASS_$_XAdWMCustomNativeAd");

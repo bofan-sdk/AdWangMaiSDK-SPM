@@ -4826,7 +4826,7 @@
   "core": {
     "files": {
       "Binaries/AdWangMaiSDK.xcframework/Info.plist": "c7ec4213506fa09137fe868b26c826876962c41b4721c6f6a8764fd608ffd28b",
-      "Binaries/AdWangMaiSDK.xcframework/ios-arm64/AdWangMaiSDK.framework/AdWangMaiSDK": "7a1f7f30d86a7f9b15e48848e769c3516c38a6352ef95794a9487255304bbd89",
+      "Binaries/AdWangMaiSDK.xcframework/ios-arm64/AdWangMaiSDK.framework/AdWangMaiSDK": "715b006bbdbc157195cbd2a83d8cb127710c64d6235d3941168bb7d398a772ec",
       "Binaries/AdWangMaiSDK.xcframework/ios-arm64/AdWangMaiSDK.framework/Headers/AdWangMaiSDK.h": "3cda3e83013b8403caa3eada14f3956e0be02a54ccbbd63f247c405315b30f95",
       "Binaries/AdWangMaiSDK.xcframework/ios-arm64/AdWangMaiSDK.framework/Headers/XAdInterstitialAd.h": "d28fa0d6042080a469874ac3aacc7094e29279856d24bf7867c755626104a461",
       "Binaries/AdWangMaiSDK.xcframework/ios-arm64/AdWangMaiSDK.framework/Headers/XAdInterstitialDelegate.h": "72694f39b38724bb15c6db5f6d243d91972eea576dc1503a0959b1c7ddd7c593",
@@ -4844,7 +4844,7 @@
       "Binaries/AdWangMaiSDK.xcframework/ios-arm64/AdWangMaiSDK.framework/Info.plist": "a170022661aba6606a15c7e75e1171921d2e220f7acd9e174235cc95518aa496",
       "Binaries/AdWangMaiSDK.xcframework/ios-arm64/AdWangMaiSDK.framework/Modules/module.modulemap": "903216cc013ceb757c14dcfe803958d990d853edeb215a3292ced8ac4aa6c8e6",
       "Binaries/AdWangMaiSDK.xcframework/ios-arm64/AdWangMaiSDK.framework/PrivacyInfo.xcprivacy": "50b22fc4d40d0e2a151d1ef4cb30647e2986505d3ae7b7b150b074f242e9f0ae",
-      "Binaries/AdWangMaiSDK.xcframework/ios-arm64_x86_64-simulator/AdWangMaiSDK.framework/AdWangMaiSDK": "2d8a8cea8fb34a126febb6f2dfbccf687ba438fec8eb85ab545d969eb04599c6",
+      "Binaries/AdWangMaiSDK.xcframework/ios-arm64_x86_64-simulator/AdWangMaiSDK.framework/AdWangMaiSDK": "4b87fc8597f7ab41cbf853df60f921be9f1bfb762e3dde14e9b0376afba7a0e1",
       "Binaries/AdWangMaiSDK.xcframework/ios-arm64_x86_64-simulator/AdWangMaiSDK.framework/Headers/AdWangMaiSDK.h": "3cda3e83013b8403caa3eada14f3956e0be02a54ccbbd63f247c405315b30f95",
       "Binaries/AdWangMaiSDK.xcframework/ios-arm64_x86_64-simulator/AdWangMaiSDK.framework/Headers/XAdInterstitialAd.h": "d28fa0d6042080a469874ac3aacc7094e29279856d24bf7867c755626104a461",
       "Binaries/AdWangMaiSDK.xcframework/ios-arm64_x86_64-simulator/AdWangMaiSDK.framework/Headers/XAdInterstitialDelegate.h": "72694f39b38724bb15c6db5f6d243d91972eea576dc1503a0959b1c7ddd7c593",
@@ -4867,7 +4867,7 @@
       "Plugins/ConfigureWangMai/Plugin.swift": "b59a861bcbf935c4d85ee180fc013e0911e592c64f8740dcde2b91ebcb140317",
       "Plugins/WangMaiResources/Plugin.swift": "d6522f0417d2f984f8323fd62b0a662103a44294cdfd7ffbe9d93cda44d9e025",
       "SPMIntegration.json": "d8c32c49e7432c24ab8fd66d58ed6f144f743e4cf1a2e2572ea222bf524058ed",
-      "Sources/AdWangMaiSDKSupport/AdWangMaiSDKSupport.m": "c7848b285755464ff5267eb5036d7aa946db9f0dca57ceb0b58c6a22840d45c5",
+      "Sources/AdWangMaiSDKSupport/AdWangMaiSDKSupport.m": "1164ff943df5d542b437bffc3142f04a14023b564f9fc81fb11aa55a8a532b14",
       "Sources/AdWangMaiSDKSupport/PrivacyInfo.xcprivacy": "50b22fc4d40d0e2a151d1ef4cb30647e2986505d3ae7b7b150b074f242e9f0ae",
       "Sources/AdWangMaiSDKSupport/Resources/AdWangMaiSDKPrivacy.bundle/Info.plist": "ed4f3ad5456b6dc8a2ce8aa4b3691b31d9c117a89eaed3d3b32f1c824c4e01ba",
       "Sources/AdWangMaiSDKSupport/Resources/AdWangMaiSDKPrivacy.bundle/PrivacyInfo.xcprivacy": "50b22fc4d40d0e2a151d1ef4cb30647e2986505d3ae7b7b150b074f242e9f0ae",
